@@ -170,6 +170,9 @@ func pressKeys(codes []string) error {
 
 // openTerminal runs a PHOENIX_ROOT script in a new Windows Terminal tab that stays open to show the result.
 func openTerminal(b button) error {
+	if len(b.Term) == 1 && b.Term[0] == "here" {
+		return openShellHere(b.Label)
+	}
 	if len(b.Term) < 2 {
 		return fmt.Errorf("nút %s: term cần [shell, script, ...]", b.ID)
 	}
