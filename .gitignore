@@ -1,0 +1,13 @@
+# secrets and per-machine state: never commit
+identity.json
+paired.json
+app/debug.keystore
+*.keystore
+# personal button list
+buttons.json
+# build output, logs, downloaded drivers
+*.exe
+*.log
+app/build/
+vdd/
+removed-packages.txt
