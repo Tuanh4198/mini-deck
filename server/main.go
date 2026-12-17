@@ -46,6 +46,7 @@ type button struct {
 	Confirm string   `json:"confirm,omitempty"` // phone asks this question before running (e.g. shutdown)
 	Right   bool     `json:"right,omitempty"`   // phone places the button in the last column of its row
 	Color   string   `json:"color,omitempty"`   // per-button accent, overrides the group colour
+	Hero    bool     `json:"hero,omitempty"`    // stand-out button: filled with its colour, thicker glowing border
 	Exe     string   `json:"-"`                 // GUI program to launch (auto-built buttons only)
 	Args    []string `json:"-"`
 	Profile string   `json:"-"`            // Chrome profile directory (auto-built Chrome buttons)
@@ -170,8 +171,8 @@ func pressKeys(codes []string) error {
 
 // openTerminal runs a PHOENIX_ROOT script in a new Windows Terminal tab that stays open to show the result.
 func openTerminal(b button) error {
-	if len(b.Term) == 1 && b.Term[0] == "here" {
-		return openShellHere(b.Label)
+	if len(b.Term) > 0 && b.Term[0] == "here" { // ["here"] default shell, ["here", "bash"] Git Bash
+		return openShellHere(b.Label, b.Term[1:])
 	}
 	if len(b.Term) < 2 {
 		return fmt.Errorf("nút %s: term cần [shell, script, ...]", b.ID)

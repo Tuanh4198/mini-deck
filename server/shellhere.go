@@ -13,13 +13,16 @@ import (
 const explorerClass = "CabinetWClass"
 
 // openShellHere opens the user's default terminal profile in the current Explorer folder.
-func openShellHere(title string) error {
+func openShellHere(title string, shell []string) error {
 	dir := explorerFolder()
 	if dir == "" {
 		dir, _ = os.UserHomeDir()
 	}
-	err := exec.Command("wt", "-w", terminalWindow, "nt", "--title", title, "--suppressApplicationTitle", "-d", dir).Start()
-	if err != nil {
+	args := []string{"-w", terminalWindow, "nt", "--title", title, "--suppressApplicationTitle", "-d", dir}
+	if len(shell) > 0 && shell[0] == "bash" {
+		args = append(args, gitBash, "--login", "-i") // login shell keeps the user's profile; -d sets the folder
+	}
+	if err := exec.Command("wt", args...).Start(); err != nil {
 		return err
 	}
 	go focusTerminal(title)
