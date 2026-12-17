@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
@@ -282,6 +283,15 @@ public class MainActivity extends Activity {
                 sv.setFillViewport(true); // lets the "Máy tính" page stretch its rows to the full height
                 sv.addView(col);
                 pages.addView(sv, new LinearLayout.LayoutParams(pageWidth(), -1));
+                sv.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                    @Override
+                    public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                        if (sv.getHeight() > 0 && col.getHeight() > 0) {
+                            sv.removeOnLayoutChangeListener(this);
+                            sv.post(() -> fitPage(sv, col)); // post: do not change layout mid-layout
+                        }
+                    }
+                });
             }
             pageAccents.clear();
             pageAccents.addAll(firstColor.values());
@@ -291,6 +301,33 @@ public class MainActivity extends Activity {
             setContentView(deck);
         } catch (Exception e) {
             showOffline("buttons.json LỖI", e.getMessage());
+        }
+    }
+
+    private static final int MIN_BTN_DP = 54; // below this the icon and label no longer fit
+
+    /** Shrinks a page's buttons just enough that the whole page fits without vertical scrolling. */
+    private void fitPage(ScrollView sv, LinearLayout col) {
+        int overflow = col.getHeight() - sv.getHeight();
+        if (overflow <= 0) return;
+        List<GridLayout> grids = new ArrayList<>();
+        int rows = 0;
+        for (int i = 0; i < col.getChildCount(); i++) {
+            if (col.getChildAt(i) instanceof GridLayout) {
+                GridLayout g = (GridLayout) col.getChildAt(i);
+                grids.add(g);
+                rows += g.getRowCount();
+            }
+        }
+        if (rows == 0) return;
+        int per = (overflow + rows - 1) / rows;
+        for (GridLayout g : grids) {
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View b = g.getChildAt(i);
+                ViewGroup.LayoutParams lp = b.getLayoutParams();
+                lp.height = Math.max(dp(MIN_BTN_DP), lp.height - per);
+                b.setLayoutParams(lp);
+            }
         }
     }
 
@@ -360,7 +397,7 @@ public class MainActivity extends Activity {
     private LinearLayout newPage() {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(14), dp(4), dp(14), dp(22));
+        col.setPadding(dp(14), dp(2), dp(14), dp(22));
         return col;
     }
 
@@ -515,13 +552,13 @@ public class MainActivity extends Activity {
         int accent = parseColor(g.optString("color"), USB);
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(dp(4), dp(8), dp(4), dp(2));
+        head.setPadding(dp(4), dp(2), dp(4), 0);
         // neon: near-white core in the group colour with a glow of the same colour around it
         TextView name = text("// " + g.optString("group").toUpperCase(), 12, mixWhite(accent, 0.45f), true);
         name.setLetterSpacing(0.15f);
         name.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         name.setShadowLayer(dp(6), 0, 0, accent);
-        name.setPadding(dp(4), dp(4), dp(4), dp(4)); // room for the glow
+        name.setPadding(dp(4), dp(1), dp(4), dp(1)); // room for the glow
         head.addView(name);
         View line = new View(this);
         line.setBackgroundColor(withAlpha(accent, 0x40));
@@ -545,8 +582,9 @@ public class MainActivity extends Activity {
         LinearLayout v = new LinearLayout(this);
         v.setOrientation(LinearLayout.VERTICAL);
         v.setGravity(Gravity.CENTER);
-        v.setPadding(dp(6), dp(6), dp(6), dp(6));
-        GlowBorder bg = new GlowBorder(CARD, accent, dp(12), dp(1));
+        v.setPadding(dp(4), dp(2), dp(4), dp(2));
+        boolean hero = b.optBoolean("hero");
+        GlowBorder bg = new GlowBorder(hero ? blend(CARD, accent, HERO_FILL) : CARD, accent, dp(12), dp(hero ? 2 : 1));
         v.setBackground(bg);
         Glow glow = new Glow(bg, column * WAVE_SPAN / COLUMNS); // phase by column: a left-to-right wave
         glows.add(glow);
@@ -577,12 +615,12 @@ public class MainActivity extends Activity {
         TextView label = text(b.optString("label"), 13, Color.WHITE, false);
         label.setTypeface(Typeface.DEFAULT_BOLD);
         label.setMaxLines(1);
-        label.setPadding(dp(2), dp(5), dp(2), 0);
+        label.setPadding(dp(2), dp(2), dp(2), 0);
         label.setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-        v.addView(label, new LinearLayout.LayoutParams(-1, dp(24)));
+        v.addView(label, new LinearLayout.LayoutParams(-1, dp(20)));
 
 
-        int m = dp(5);
+        int m = dp(3);
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
         lp.width = (pageWidth() - dp(28)) / COLUMNS - 2 * m;
         lp.height = dp(70);
@@ -926,6 +964,14 @@ public class MainActivity extends Activity {
         return bmp != null ? bmp : decodeSmall(b64); // not prepared yet: decode now (rare)
     }
 
+    private static final float HERO_FILL = 0.28f; // how much of the accent tints a hero button
+
+    private static int blend(int base, int over, float k) {
+        return Color.rgb((int) (Color.red(base) + (Color.red(over) - Color.red(base)) * k),
+                (int) (Color.green(base) + (Color.green(over) - Color.green(base)) * k),
+                (int) (Color.blue(base) + (Color.blue(over) - Color.blue(base)) * k));
+    }
+
     private static int mixWhite(int c, float k) {
         int r = Color.red(c), g = Color.green(c), b = Color.blue(c);
         return Color.rgb(r + (int) ((255 - r) * k), g + (int) ((255 - g) * k), b + (int) ((255 - b) * k));
@@ -947,6 +993,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        TailscaleKick.connect(this);
         hideSystemBars();
         if (screenPage != null && deck.getParent() != null) screenPage.setShown(page == screenIdx);
     }

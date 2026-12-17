@@ -6,8 +6,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application android:label="Deck" android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <receiver android:name=".TailscaleKick" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <activity android:name=".MainActivity" android:launchMode="singleTask"
             android:screenOrientation="landscape" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection|screenLayout|smallestScreenSize">
             <intent-filter>
